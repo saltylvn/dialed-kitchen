@@ -3,7 +3,7 @@
 [![CI](https://github.com/saltylvn/dialed-kitchen/actions/workflows/ci.yml/badge.svg)](https://github.com/saltylvn/dialed-kitchen/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/saltylvn/dialed-kitchen/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/saltylvn/dialed-kitchen/security/code-scanning)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6)
-![Tests: 422](https://img.shields.io/badge/tests-422%20passing-556640)
+![Tests: 522](https://img.shields.io/badge/tests-522%20passing-556640)
 ![Node 24](https://img.shields.io/badge/Node-24.x-5fa04e)
 ![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-5e5d58)
 
@@ -11,30 +11,59 @@
 
 > **Live:** [dialed-kitchen.vercel.app](https://dialed-kitchen.vercel.app) · **Status:** in daily use, all roadmap milestones shipped
 >
-> **Try it:** open the app and tap **Try the demo**. It's a shared demo kitchen with sample recipes, a planned week and price history, reset daily, with no sign-up needed ([how it works](docs/decisions/0026-demo-account.md)).
+> **Try it:** open the app and tap **Try the demo**. It's a shared demo kitchen with sample recipes, a planned week and price history, reset daily, with no sign-up needed ([how it works](docs/decisions/0026-demo-account.md)). The app is built for iPhone; on a computer the demo opens at phone width.
 
 ![Dialed Kitchen: real screens of the Grocery tab, the price book comparing stores, and the weekly meal plan, with the engineering highlights: multi-tenant Postgres, application security, production AI, data correctness, testing and delivery](docs/images/dialed-kitchen-overview.png)
 
-## For reviewers: a five-minute tour
+## At a glance
+
+| For hiring managers and leaders                                                                                                                                  | For engineers                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A real product with real users: my household runs its groceries, meal plans and recipes on it every day.                                                         | Next.js 16 Server Components and Server Actions, TypeScript strict, Postgres with row-level security on every exposed table.                     |
+| Shipped end to end by one person: product, design, data model, security, AI features and delivery.                                                               | **522 automated tests**, 198 of them against a real Postgres, signing in as different users to try to read or forge each other's data.           |
+| Runs at **$0 a month** on free tiers, with cost limits built in (40 AI requests per person per day, at most 25 accounts).                                        | AI that's safe to put in front of users: schema-shaped output, Zod validation, model fallbacks, a human review before anything saves.            |
+| Every choice is written down: **58 decision records**, each with the alternatives and trade-offs, and **71 merged pull requests**, each passing CI before merge. | Security in depth: strict nonce CSP, SSRF-safe link fetching, invite-only sign-up decided inside Postgres through a signed, fail-closed webhook. |
+
+## The problem, and the value
+
+**The problem.** Grocery prices for the same thing vary a lot between stores, and the gap is hidden by package sizes (a 5 lb bag at one store, 2 lb at another). Meal planning, the shopping list and what's already in the kitchen usually live in different places, so a household buys things it already has, shops at the wrong store for each item and only sees the week's cost at the register.
+
+**What Dialed Kitchen does about it.**
+
+- **Spend less per trip:** every price is compared per unit (per lb, per fl oz, each) across six local stores, so the cheapest store for each item is obvious, and the list can be split by store with a subtotal for each.
+- **Know the cost before shopping:** the week's meal plan turns into a grocery list with an estimated cost, compared against a weekly budget.
+- **Buy only what's needed:** the list skips what's already In stock, and a scanned receipt restocks the kitchen and clears the list.
+- **Less typing, more data:** one receipt photo records a whole trip's prices, so the price book grows as a side effect of shopping.
+- **Cook from what's planned:** recipes come in from a link, a cookbook photo or typing, and feed both the plan and its calories and macros.
+
+**What it shows about how I work.**
+
+- **Product judgement:** a focused tool with an explicit "not doing" list (no public sign-up, no sharing beyond a couple, no sale tracking, iPhone only), each cut recorded in a decision record, such as [0046 no sale tracking](docs/decisions/0046-no-sale-tracking.md) and [0056 iPhone only](docs/decisions/0056-iphone-only.md).
+- **Built for the real setting:** designed and tested on an iPhone, in a store, one-handed, in daylight: big tap targets, swipe wheels instead of typing, tested contrast.
+- **Risk managed up front:** private data stays private (each partner's food log is hidden even from the other), AI cost is capped, accounts are capped, and the database enforces the rules even if app code has a bug.
+- **Operational discipline:** versioned migrations, CI that blocks merging, Dependabot updates tested one at a time, and a live demo anyone can try without signing up.
+
+## For engineers: a five-minute tour
 
 | Look at                                                                                             | What it shows                                                                                                               |
 | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | [`db/migrations/…_households.sql`](db/migrations/20261023000000_households.sql)                     | Multi-tenant data model: row-level security, composite foreign keys, column grants, invite tokens stored only as hashes     |
-| [`db/tests/`](db/tests/)                                                                            | 161 tests against real Postgres (PGlite) that sign in as different users and try to read or forge each other's data         |
+| [`db/tests/`](db/tests/)                                                                            | 198 tests against real Postgres (PGlite) that sign in as different users and try to read or forge each other's data         |
 | [`lib/server/safeFetch.ts`](lib/server/safeFetch.ts)                                                | SSRF-safe fetching of user-supplied links, with the address check inside the socket's own DNS lookup (no DNS rebinding)     |
 | [`db/migrations/…_waitlist_and_invites.sql`](db/migrations/20261110000000_waitlist_and_invites.sql) | Invite-only sign-up decided by one Postgres function, asked through a signed, fail-closed webhook before any account exists |
 | [`lib/ai/receiptFromImage.ts`](lib/ai/receiptFromImage.ts)                                          | Production AI: a JSON schema for Gemini, Zod validation of every reply, and prompt-injection-aware instructions             |
 | [`lib/pricing.ts`](lib/pricing.ts), [`lib/units.ts`](lib/units.ts)                                  | Pure, unit-tested money and unit math: prices compared per gram, millilitre or item, never guessed across kinds             |
-| [`docs/decisions/`](docs/decisions/)                                                                | 48 architecture decision records: context, decision, alternatives and consequences                                          |
+| [`docs/decisions/`](docs/decisions/)                                                                | 58 architecture decision records: context, decision, alternatives and consequences                                          |
 
 ## What it does
 
 **Grocery** (where the app opens)
 
+- **Meal plan · next 7 days:** the planned week's groceries with an estimated cost against the weekly budget, from your own prices first and AI estimates (marked "~") for anything not priced yet.
 - **Price book:** every item, with each store's latest price shown as a chip, cheapest first and marked ✓. Prices are compared **per unit**, so a 5 lb bag and a 2 lb bag compare fairly. Each item also has its best price ever, full history and a trend chart.
 - **Scan a receipt:** take up to three photos of a receipt. AI reads each line and matches it to your price book (remembering each store's abbreviations), and you review everything before one tap saves a whole trip's prices. Everything on the receipt then goes In stock and comes off the grocery list.
 - **Log a price** with swipe wheels for the store, price and package size, and see "🎉 New best price!" or how far above your best it is.
-- **Grocery list** grouped by store section, with where each item is cheapest now (each store's latest price). Switch to **By store** to split the list by the store to buy each thing at, with an estimated subtotal per store. Tick something and it moves **In stock**, the kitchen inventory, with Undo.
+- **Grocery list** grouped by store section (non-food things sort into Grooming and Cleaning), with where each item is cheapest now (each store's latest price). Switch to **By store** to split the list by the store to buy each thing at, with an estimated subtotal per store. Tick something and it moves **In stock**, the kitchen inventory, with Undo.
 
 **Plan**
 
@@ -55,16 +84,16 @@
 - **Partner sharing:** a married couple shares one kitchen through an invite-only household of at most two people, enforced by database constraints.
 - **Invite-only sign-up:** anyone can join a waitlist. Only the admin can approve someone, which creates a single-use, email-bound invite code that's stored only as a hash. Accounts are capped at 25. **Try the demo** stays open to everyone.
 
-![Four real screens: the Grocery tab with its large Price book button and list, the price book comparing stores, an item's prices by store with its trend chart, and the weekly plan with calories and this week's groceries](docs/images/dialed-kitchen-screens.png)
+![Four real screens: the Grocery tab with the Price book and the list, the price book comparing stores, an item's prices by store with its trend chart, and the weekly plan with calories and this week's groceries](docs/images/dialed-kitchen-screens.png)
 
 ## How it was built: AI-assisted engineering
 
 I built Dialed Kitchen with **Claude Code** as an AI pair programmer. I owned the product and the engineering decisions:
 
 - the features and how each screen should work, tested on my own iPhone in the store;
-- the architecture, data model and security model, each written up as a [decision record](docs/decisions/) with the alternatives considered;
+- the architecture, data model and security model, each written up as a [decision record](docs/decisions/) with the alternatives considered (58 so far);
 - reviewing every change and checking it in the browser at phone size against the live database;
-- a professional delivery pipeline: a branch and pull request per change (57 merged), CI that blocks merging until a security audit, formatting, lint, type check, tests and a production build all pass, versioned database migrations, and Dependabot updates tested one at a time.
+- a professional delivery pipeline: a branch and pull request per change (71 merged), CI that blocks merging until a security audit, formatting, lint, type check, tests and a production build all pass, versioned database migrations, and Dependabot updates tested one at a time.
 
 ## Architecture
 
@@ -77,9 +106,18 @@ I built Dialed Kitchen with **Claude Code** as an AI pair programmer. I owned th
 | Validation        | Zod at every trust boundary: forms, URL parameters, fetched pages, AI replies, database rows | Types aren't validation                                                                         |
 | Hosting and CI    | Vercel (Node 24), GitHub Actions, CodeQL, Dependabot                                         | Every push is checked; every merge to `main` deploys                                            |
 
-**Request flow, with a check at each layer:** UI → Server Action (Zod validation and sign-in check) → server-only data access (the user's own session, never a service key) → **Postgres row-level security**, the final guard even if app code has a bug.
+```mermaid
+flowchart LR
+  phone["iPhone PWA<br/>Server Components"] --> action["Server Action / page<br/>Zod + sign-in check"]
+  action --> dal["Data access layer<br/>server-only, user's own token"]
+  dal --> pg[("Neon Postgres<br/>row-level security")]
+  action --> ai["lib/server/gemini.ts<br/>daily limit, Zod on replies"]
+  action --> fetch["safeFetch<br/>SSRF-safe link import"]
+  auth["Neon Auth<br/>Google sign-in"] -- "signed webhook<br/>before any account" --> gate["private.check_signup<br/>invite + 25-account cap"]
+  gate --> pg
+```
 
-**Code layout:** `features/<feature>/` holds each feature's components, actions (writes), queries (reads) and schemas. `lib/` holds pure, unit-tested logic (pricing, units, nutrition, plan rules). `lib/server/` holds server-only infrastructure. `db/migrations/` holds versioned SQL.
+**Request flow, with a check at each layer:** UI → Server Action (Zod validation and sign-in check) → server-only data access (the user's own session, never a service key) → **Postgres row-level security**, the final guard even if app code has a bug.
 
 ### Data model
 
@@ -88,7 +126,7 @@ households ──< household_members             household_invites (partner, has
     │
     ├──< stores (fixed six) ──< item_prices >── items ──< grocery_list_items
     │                                             │  └──< receipt_aliases (per store)
-    ├──< pantry_items (In stock)                  │
+    ├──< pantry_items (In stock)                  ├──< price_estimates (AI, marked "~")
     └──< recipes ──< recipe_ingredients ──────────┘
             └──< meal_plan_entries ──< food_log (per person, private)
 
@@ -100,7 +138,7 @@ Every household table carries `household_id` with row-level security, and compos
 
 ## Security
 
-- **Row-level security on all 16 tables**, column-level grants (the app can't set `household_id`), and 60+ `check` constraints for invariants.
+- **Row-level security on every table the app can reach** (all 19 in the public schema), column-level grants (the app can't set `household_id`), and 60+ `check` constraints for invariants.
 - **Invite-only accounts decided in Postgres:** before the sign-in service creates any account it calls a signed webhook (Ed25519, replay-protected), which asks one database function; that refuses any new account without a redeemed invite code for that email, and keeps the 25-account cap. If the webhook can't be reached, the sign-up is refused. The webhook's database login can run two functions and read nothing ([0049](docs/decisions/0049-move-to-neon.md)). Codes have 80 bits of randomness and are stored as SHA-256 hashes.
 - **Strict Content Security Policy** with a per-request nonce (no inline scripts or styles in production), plus HSTS, nosniff, COOP, frame blocking and a tight Permissions-Policy.
 - **Server-side auth only:** no database client in the browser; HttpOnly, SameSite, Secure cookies; Google sign-in starts from a POST with an Origin check (CSRF).
@@ -115,15 +153,16 @@ Every household table carries `household_id` with row-level security, and compos
 | Receipt scanning   | Up to 3 photos; Gemini returns each line as schema-shaped JSON; lines are validated, matched to the price book, and reviewed by the person before saving |
 | Recipe from photos | Up to 3 photos, resized on the phone; the validated answer fills an editable form; nothing saves on its own                                              |
 | Nutrition estimate | Per-serving calories and macros from the ingredients; any impossible value rejects the whole estimate                                                    |
+| Price estimates    | One request estimates the missing prices in the week's groceries; shown with "~" and never mixed up with prices you logged                               |
 | Reliability        | A chain of free models: overloaded or slow models fall through to the next, a bad key stops at once, with per-model timeouts and a total time budget     |
 | Cost control       | A shared 40-a-day limit per person, counted in Postgres                                                                                                  |
 
 ## Quality
 
-- **431 automated tests** (Vitest). **161 run against real Postgres** (PGlite, Postgres compiled to WebAssembly) with all 22 migrations applied, testing row-level security as real users: partners share, strangers see nothing, nobody can forge or move rows, and no account appears without an invite.
+- **522 automated tests** (Vitest), plus 6 opt-in network checks against the real internet and Gemini. **198 run against real Postgres** (PGlite, Postgres compiled to WebAssembly) with all 27 migrations applied, testing row-level security as real users: partners share, strangers see nothing, nobody can forge or move rows, and no account appears without an invite.
 - **CI on every pull request:** production security audit, Prettier, ESLint, TypeScript type check, all tests, and a production build.
 - **Accessibility:** WCAG AA text contrast enforced by a test that reads the CSS, 48px tap targets, 17px+ body text, labels on every control, and meaning never shown by color alone.
-- **49 [architecture decision records](docs/decisions/).**
+- **58 [architecture decision records](docs/decisions/).**
 
 ## Design
 
@@ -147,6 +186,19 @@ npm test                     # unit and database tests
 npm run lint && npm run typecheck && npm run build
 ```
 
+## Project structure
+
+```
+app/                 routes only: pages, layouts, loading and error states (no business logic, no SQL)
+features/<feature>/  components, actions.ts (writes), queries.ts (reads), schema.ts (Zod) per feature
+components/ui/       shared UI: buttons, cards, sheets, swipe wheels, the wordmark
+lib/                 pure, unit-tested logic: pricing, units, plan rules, contrast
+lib/server/          server-only infrastructure: database client, auth, env, Gemini, safeFetch
+db/migrations/       versioned SQL: tables, indexes, RLS policies, functions
+db/tests/            database tests on PGlite, run as real signed-in users
+docs/decisions/      architecture decision records
+```
+
 ## Roadmap
 
 - [x] 0. Project setup, design tokens, CI, first deploy
@@ -166,6 +218,7 @@ npm run lint && npm run typecheck && npm run build
 - [x] 9. Price trends, cheapest store, app icon, food emojis
 - [x] 10. Receipt scanning, the store-comparison price book, invite-only sign-up with a waitlist
 - [x] 11. Redesign: monochrome look, calorie counting, smarter shopping (cheapest now, By store, receipts restock)
+- [x] 12. Faster planning (repeat last week, leftovers, budget), violet and green look, iPhone only, the week's cost on Grocery with AI price estimates
 
 ## Reporting a vulnerability
 
