@@ -13,7 +13,7 @@
 >
 > **Try it:** open the app and tap **Try the demo**. It's a shared demo kitchen with sample recipes, a planned week and price history, reset daily, with no sign-up needed ([how it works](docs/decisions/0026-demo-account.md)). The app is built for iPhone; on a computer the demo opens at phone width.
 
-![Dialed Kitchen: real screens of the Grocery tab, the price book comparing stores, and the weekly meal plan, with the engineering highlights: multi-tenant Postgres, application security, production AI, data correctness, testing and delivery](docs/images/dialed-kitchen-overview.png)
+![Dialed Kitchen: real screens of the weekly plan with this week's grocery cost, the price book comparing stores, and the recipes, with the engineering highlights: multi-tenant Postgres, application security, production AI, data correctness, testing and delivery](docs/images/dialed-kitchen-overview.png)
 
 ## At a glance
 
@@ -22,7 +22,7 @@
 | A real product with real users: my household runs its groceries, meal plans and recipes on it every day.                                                         | Next.js 16 Server Components and Server Actions, TypeScript strict, Postgres with row-level security on every exposed table.                     |
 | Shipped end to end by one person: product, design, data model, security, AI features and delivery.                                                               | **522 automated tests**, 198 of them against a real Postgres, signing in as different users to try to read or forge each other's data.           |
 | Runs at **$0 a month** on free tiers, with cost limits built in (40 AI requests per person per day, at most 25 accounts).                                        | AI that's safe to put in front of users: schema-shaped output, Zod validation, model fallbacks, a human review before anything saves.            |
-| Every choice is written down: **58 decision records**, each with the alternatives and trade-offs, and **71 merged pull requests**, each passing CI before merge. | Security in depth: strict nonce CSP, SSRF-safe link fetching, invite-only sign-up decided inside Postgres through a signed, fail-closed webhook. |
+| Every choice is written down: **58 decision records**, each with the alternatives and trade-offs, and **79 merged pull requests**, each passing CI before merge. | Security in depth: strict nonce CSP, SSRF-safe link fetching, invite-only sign-up decided inside Postgres through a signed, fail-closed webhook. |
 
 ## The problem, and the value
 
@@ -84,7 +84,7 @@
 - **Partner sharing:** a married couple shares one kitchen through an invite-only household of at most two people, enforced by database constraints.
 - **Invite-only sign-up:** anyone can join a waitlist. Only the admin can approve someone, which creates a single-use, email-bound invite code that's stored only as a hash. Accounts are capped at 25. **Try the demo** stays open to everyone.
 
-![Four real screens: the Grocery tab with the Price book and the list, the price book comparing stores, an item's prices by store with its trend chart, and the weekly plan with calories and this week's groceries](docs/images/dialed-kitchen-screens.png)
+![Four real screens: the price book comparing stores, an item's prices by store with its trend chart, the weekly plan with today's calories and this week's groceries priced, and recipes grouped by meal](docs/images/dialed-kitchen-screens.png)
 
 ## How it was built: AI-assisted engineering
 
@@ -93,7 +93,7 @@ I built Dialed Kitchen with **Claude Code** as an AI pair programmer. I owned th
 - the features and how each screen should work, tested on my own iPhone in the store;
 - the architecture, data model and security model, each written up as a [decision record](docs/decisions/) with the alternatives considered (58 so far);
 - reviewing every change and checking it in the browser at phone size against the live database;
-- a professional delivery pipeline: a branch and pull request per change (71 merged), CI that blocks merging until a security audit, formatting, lint, type check, tests and a production build all pass, versioned database migrations, and Dependabot updates tested one at a time.
+- a professional delivery pipeline: a branch and pull request per change (79 merged), CI that blocks merging until a security audit, formatting, lint, type check, tests and a production build all pass, versioned database migrations, and Dependabot updates tested one at a time.
 
 ## Architecture
 
